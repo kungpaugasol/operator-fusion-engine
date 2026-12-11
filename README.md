@@ -1,18 +1,17 @@
 # operator-fusion-engine
 
-A reference implementation of *why* compiled and fused execution beats eager
-execution, in ~200 lines of stdlib-only Python — with reproducible benchmarks.
+A reference implementation of why compiled and fused execution beats eager
+execution, in under 200 lines of stdlib-only Python with reproducible benchmarks.
 
 Instead of running each step of a pipeline eagerly and materializing a fresh
 array between every stage, this engine builds a small graph of `filter` / `map` /
-`reduce` nodes and then **compiles** that graph into a single fused pass over the
+`reduce` nodes and then compiles that graph into a single fused pass over the
 data. It ships two baselines to compare against: a hand-written row loop and an
-obviously-correct eager, allocate-everything vectorized version.
+obviously correct eager, allocate everything vectorized version.
 
-This is the same idea that ML compilers (tinygrad) and dataframe engines (Polars,
-and query engines like Catalyst) rely on: operators are recorded lazily, then
+I took direct inspiration from TinyGrad: operators are recorded lazily, then
 fused into one kernel so intermediate results never hit memory. Seeing it spelled
-out end to end makes the payoff — and its limits — concrete.
+out end to end makes the payoff and its limits concrete.
 
 ## What it does
 
