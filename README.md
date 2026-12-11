@@ -54,12 +54,30 @@ relative ordering is the point):
 |  100000 |  0.0098 |  0.0154 |  0.0197 |  0.0123 |
 | 1000000 |  0.0986 |  0.1708 |  0.2043 |  0.1441 |
 
-Fusion beats the eager vectorized baseline because it never allocates the mask,
-the filtered list, or the mapped list. The gap to the hand-written row loop is
-the honest caveat: in CPython the per-element callable dispatch costs more than
-the memory it saves, so fusion wins on *allocation*, not on raw interpreter
-throughput. A compiled language (or a real vectorized backend) is where that
-trade flips decisively.
+Fusion beats the eager vectorized baseline because it never materializes the
+mask, the filtered list, or the mapped list. When that stops paying off is the
+subject of the next section.
+
+## Trade-offs
+
+Fusion is not free, and this implementation makes the costs easy to see:
+
+- **Tiny inputs.** Compile time and call overhead dominate below roughly 10k
+  rows; a plain loop is simpler and just as fast.
+- **The row loop still wins raw throughput.** In CPython, per-element callable
+  dispatch costs more than the memory fusion saves. At 1M rows the hand-written
+  loop is ~1.46× faster than generated code. Fusion buys *allocation*, not
+  interpreter speed.
+- **The interpreted backend can lose outright.** The walk backend's per-element
+  `(kind, fn)` dispatch makes it slower than eager vectorization at 1M rows
+  (204 ms vs 171 ms) — the compile step has to earn its keep.
+- **Straight-line chains only.** No joins, grouping, multi-column ops, dtypes, or
+  parallelism here. Each adds compile-time complexity a toy engine doesn't model.
+- **Amortization.** A fused kernel pays off only when it runs many times or over
+  large data; compiling once for a one-shot tiny query is wasted work.
+- **Real speedups need native kernels.** Push the fused loop into NumPy/Polars
+  (SIMD, no Python callable per element) and the gap to a Python row loop flips
+  decisively. That part is deliberately left out of this stdlib-only version.
 
 ## Design
 
