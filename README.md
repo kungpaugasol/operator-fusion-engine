@@ -41,6 +41,9 @@ uv sync
 uv run python scripts/run_bench.py
 ```
 
+Full numbers, per-row throughput, and a chart live in
+[`benchmarks/results.md`](benchmarks/results.md).
+
 Sample run (best of 5, seconds — absolute values are machine-dependent; the
 relative ordering is the point):
 
