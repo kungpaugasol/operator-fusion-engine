@@ -62,7 +62,9 @@ subject of the next section.
 Fusion is not free, and this implementation makes the costs easy to see:
 
 - **Tiny inputs.** Compile time and call overhead dominate below roughly 10k
-  rows; a plain loop is simpler and just as fast.
+  rows; a plain loop is simpler and just as fast. Codegen compilation alone
+  costs ~56 µs, which is ~29% of the fused end-to-end time at 1k rows — measured
+  in `benchmarks/results.md`, not just asserted.
 - **The row loop still wins raw throughput.** In CPython, per-element callable
   dispatch costs more than the memory fusion saves. At 1M rows the hand-written
   loop is ~1.46× faster than generated code. Fusion buys *allocation*, not

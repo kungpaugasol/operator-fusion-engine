@@ -4,7 +4,7 @@ from fusion.column import Col
 from fusion.baseline import row_wise, eager_vectorized
 from .datagen import make_column
 
-__all__ = ["time_it", "run"]
+__all__ = ["time_it", "time_compile", "run"]
 
 
 def time_it(fn, *args, repeats=5):
@@ -14,6 +14,29 @@ def time_it(fn, *args, repeats=5):
         fn(*args)
         best = min(best, time.perf_counter() - start)
     return best
+
+
+def time_compile(node, strategy, repeats=100):
+    """Best-of-N cost of compiling a graph, independent of data size."""
+    from fusion.compiler import compile_graph
+    best = float('inf')
+    for _ in range(repeats):
+        start = time.perf_counter()
+        compile_graph(node, strategy=strategy)
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
+def _add(a, b):
+    return a + b
+
+
+def _build_graph(data, predicate, mapfn):
+    from fusion import ops
+    src = ops.SourceOp(data)
+    filt = ops.FilterOp(src, predicate)
+    mapped = ops.MapOp(filt, mapfn)
+    return ops.ReduceOp(mapped, _add, 0.0)
 
 
 def run(sizes):
@@ -31,12 +54,22 @@ def run(sizes):
 
         print(f"{n:>10}  {t_row:>10.4f}  {t_vec:>10.4f}  {t_walk:>10.4f}  {t_gen:>10.4f}")
 
+    # Compilation does not touch the data, so its cost is flat across sizes.
+    # Report it so the tiny-input overhead is measured, not just asserted.
+    probe = make_column(10)
+    print()
+    print("compile overhead (best of 100, independent of n)")
+    print(f"{'strategy':>10}  {'microseconds':>12}")
+    for strategy in ("walk", "codegen"):
+        t = time_compile(_build_graph(probe, predicate, mapfn), strategy)
+        print(f"{strategy:>10}  {t * 1e6:>12.1f}")
+
+    t_compile_1k = time_compile(_build_graph(make_column(1_000), predicate, mapfn), "codegen")
+    t_codegen_1k = time_it(_run_strategy, make_column(1_000), predicate, mapfn, "codegen")
+    share = 100.0 * t_compile_1k / t_codegen_1k
+    print(f"\ncodegen at n=1,000: compile is ~{share:.0f}% of end-to-end time")
+
 
 def _run_strategy(data, predicate, mapfn, strategy):
-    from fusion import ops
     from fusion.compiler import compile_graph
-    src = ops.SourceOp(data)
-    filt = ops.FilterOp(src, predicate)
-    mapped = ops.MapOp(filt, mapfn)
-    red = ops.ReduceOp(mapped, lambda a, b: a + b, 0.0)
-    return compile_graph(red, strategy=strategy)()
+    return compile_graph(_build_graph(data, predicate, mapfn), strategy=strategy)()

@@ -44,6 +44,22 @@ Environment: CPython 3.12.8, stdlib only, `uv run`.
   step plus call overhead dominate. This is exactly why engines avoid compiling
   tiny workloads.
 
+## Compile overhead
+
+Compilation never touches the data, so its cost is flat in `n`. Measured alone
+(best of 100):
+
+| strategy | compile time |
+| -------- | -----------: |
+| walk     |        ~1 µs |
+| codegen  |       ~56 µs |
+
+The interpreted walk is nearly free to compile because it only builds a list of
+steps. Codegen pays for `compile()` + `exec()` once per graph — negligible at
+1M rows, but at `n=1,000` it is roughly **29% of the fused codegen end-to-end
+time**. That is the quantified version of the "tiny inputs don't pay" caveat:
+compilation is cheap in absolute terms, but not free relative to a tiny scan.
+
 ## Reproduce
 
 ```sh
@@ -51,5 +67,5 @@ uv sync
 uv run python scripts/run_bench.py
 ```
 
-The script prints the same table directly; the sizes and repeat count live in
-`scripts/run_bench.py` and `bench/harness.py`.
+The script prints the same table directly, plus the compile-overhead probe; the
+sizes and repeat count live in `scripts/run_bench.py` and `bench/harness.py`.
